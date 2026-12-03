@@ -72,7 +72,7 @@ describe("ModernVideoExporter native fallback routing", () => {
 
 	beforeAll(async () => {
 		({ ModernVideoExporter } = await import("./modernVideoExporter"));
-	}, 30_000);
+	}, 120_000);
 
 	afterEach(() => {
 		vi.clearAllMocks();

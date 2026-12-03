@@ -142,26 +142,37 @@ function findCmake() {
 	}
 
 	if (process.platform === "win32") {
+		const programFilesDirs = ["Program Files", "Program Files (x86)"];
+		for (const programFiles of programFilesDirs) {
+			const standaloneCmakePath = path.join("C:", programFiles, "CMake", "bin", "cmake.exe");
+			if (existsSync(standaloneCmakePath)) {
+				return standaloneCmakePath;
+			}
+		}
+
+		// Visual Studio Build Tools installs under "Program Files (x86)".
 		const vsEditions = ["Community", "Professional", "Enterprise", "BuildTools"];
-		for (const version of WINDOWS_VISUAL_STUDIO_INSTALL_DIRS) {
-			for (const edition of vsEditions) {
-				const cmakePath = path.join(
-					"C:",
-					"Program Files",
-					"Microsoft Visual Studio",
-					version,
-					edition,
-					"Common7",
-					"IDE",
-					"CommonExtensions",
-					"Microsoft",
-					"CMake",
-					"CMake",
-					"bin",
-					"cmake.exe",
-				);
-				if (existsSync(cmakePath)) {
-					return cmakePath;
+		for (const programFiles of programFilesDirs) {
+			for (const version of WINDOWS_VISUAL_STUDIO_INSTALL_DIRS) {
+				for (const edition of vsEditions) {
+					const cmakePath = path.join(
+						"C:",
+						programFiles,
+						"Microsoft Visual Studio",
+						version,
+						edition,
+						"Common7",
+						"IDE",
+						"CommonExtensions",
+						"Microsoft",
+						"CMake",
+						"CMake",
+						"bin",
+						"cmake.exe",
+					);
+					if (existsSync(cmakePath)) {
+						return cmakePath;
+					}
 				}
 			}
 		}
@@ -170,9 +181,22 @@ function findCmake() {
 	return null;
 }
 
+function getTarCommand() {
+	// On Windows, prefer the built-in bsdtar. GNU tar from Git Bash/MSYS (often first
+	// on PATH) treats "C:\..." as a remote host and fails to extract.
+	if (process.platform === "win32") {
+		const systemTar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+		if (existsSync(systemTar)) {
+			return systemTar;
+		}
+	}
+
+	return "tar";
+}
+
 function ensureTarAvailable() {
 	try {
-		execSync("tar --version", { stdio: "pipe" });
+		execFileSync(getTarCommand(), ["--version"], { stdio: "pipe" });
 	} catch {
 		throw new Error("[build-whisper-runtime] tar is required to unpack whisper.cpp sources.");
 	}
@@ -243,7 +267,7 @@ async function ensureSourceTree() {
 	}
 
 	ensureTarAvailable();
-	execFileSync("tar", ["-xzf", archivePath, "-C", extractRoot], { stdio: "inherit" });
+	execFileSync(getTarCommand(), ["-xzf", archivePath, "-C", extractRoot], { stdio: "inherit" });
 
 	if (!existsSync(path.join(extractedSourceDir, "CMakeLists.txt"))) {
 		throw new Error(
@@ -374,7 +398,9 @@ async function main() {
 		// (e.g. via `npm run build`, `build:win`, `build:mac`, `build:linux`)
 		// must still fail loudly so we never ship a release build that is
 		// missing the whisper runtime and silently ships broken auto-captions.
-		const isPostinstall = process.env.npm_lifecycle_event === "postinstall";
+		const isPostinstall =
+			process.env.npm_lifecycle_event === "postinstall" ||
+			process.env.RECORDLY_POSTINSTALL === "1";
 		const isCI = process.env.CI === "true";
 		const allowMissing = process.env.WHISPER_RUNTIME_ALLOW_MISSING === "1";
 		const softFailAllowed = isPostinstall || isCI || allowMissing;
