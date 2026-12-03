@@ -102,6 +102,13 @@ export default defineConfig({
 			"@": path.resolve(__dirname, "src"),
 		},
 	},
+	server: {
+		watch: {
+			// Native helper builds (CMake/MSVC) and the whisper.cpp cache hold file
+			// locks on Windows; watching them crashes the dev server with EBUSY.
+			ignored: ["**/electron/native/**/build/**", "**/electron/native/bin/**", "**/.tmp/**"],
+		},
+	},
 	optimizeDeps: {
 		entries: ["index.html"],
 		exclude: [

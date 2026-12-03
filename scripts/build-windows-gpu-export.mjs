@@ -97,8 +97,11 @@ if (!cmake) {
 			binaryName: "recordly-gpu-export.exe",
 		});
 		if (!verification.ok) {
-			console.error(formatNativeHelperManifestWarning("build-windows-gpu-export", verification));
-			process.exit(1);
+			// Match the other Windows helper scripts: a stale provenance manifest
+			// should not block `npm install` on machines without CMake.
+			console.warn(
+				formatNativeHelperManifestWarning("build-windows-gpu-export", verification),
+			);
 		}
 		console.log(`[build-windows-gpu-export] Using bundled helper: ${bundledExePath}`);
 		process.exit(0);
